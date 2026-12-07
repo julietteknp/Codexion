@@ -11,7 +11,9 @@ SRCS		= src/main.c \
 			  src/cleanup.c \
 			  src/log.c \
 			  src/coder.c \
-			  src/monitor.c
+			  src/monitor.c \
+			  src/heap.c \
+			  src/dongle.c
 
 OBJS		= $(SRCS:.c=.o)
 

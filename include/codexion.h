@@ -22,6 +22,7 @@ typedef struct s_request
 {
 	int		coder_id;
 	long	priority;
+	long	ticket;
 }	t_request;
 
 typedef struct s_heap
@@ -77,5 +78,9 @@ void	*coder_routine(void *arg);
 void	sleep_ms(long duration_ms, t_sim *sim);
 void	set_stop(t_sim *sim);
 void	*monitor_routine(void *arg);
+void		heap_push(t_heap *heap, t_request req);
+t_request	heap_pop(t_heap *heap);
+int		take_dongle(t_coder *coder, t_dongle *dongle, t_request req);
+void	release_dongle(t_dongle *dongle, long cooldown_ms);
 
 #endif

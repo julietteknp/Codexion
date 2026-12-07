@@ -1,4 +1,5 @@
 #include "codexion.h"
+#include <unistd.h>
 
 static void	order_dongles(t_coder *coder, t_dongle **first, t_dongle **second)
 {
@@ -11,68 +12,79 @@ static void	order_dongles(t_coder *coder, t_dongle **first, t_dongle **second)
 	}
 }
 
-static int	take_dongle(t_coder *coder, t_dongle *dongle)
+static t_request	make_request(t_coder *coder)
 {
-	t_sim	*sim;
+	t_request	req;
+	t_sim		*sim;
 
 	sim = coder->sim;
-	pthread_mutex_lock(&dongle->mutex);
-	while (dongle->is_taken && !sim_is_stopped(sim))
-		pthread_cond_wait(&dongle->cond, &dongle->mutex);
-	if (sim_is_stopped(sim))
+	req.coder_id = coder->id;
+	pthread_mutex_lock(&sim->ticket_mutex);
+	req.ticket = sim->next_ticket;
+	sim->next_ticket++;
+	pthread_mutex_unlock(&sim->ticket_mutex);
+	req.priority = req.ticket;
+	if (sim->params.scheduler == EDF)
 	{
-		pthread_mutex_unlock(&dongle->mutex);
-		return (1);
+		pthread_mutex_lock(&coder->state_mutex);
+		req.priority = coder->last_compile_start_ms
+			+ sim->params.time_to_burnout;
+		pthread_mutex_unlock(&coder->state_mutex);
 	}
+	return (req);
+}
+
+static void	lonely_coder(t_coder *coder, t_dongle *dongle)
+{
+	pthread_mutex_lock(&dongle->mutex);
 	dongle->is_taken = 1;
 	pthread_mutex_unlock(&dongle->mutex);
 	print_status(coder, "has taken a dongle");
-	return (0);
+	while (!sim_is_stopped(coder->sim))
+		usleep(500);
 }
 
-static void	release_dongle(t_dongle *dongle)
+static void	compile(t_coder *coder, t_dongle *first, t_dongle *second)
 {
-	pthread_mutex_lock(&dongle->mutex);
-	dongle->is_taken = 0;
-	pthread_cond_broadcast(&dongle->cond);
-	pthread_mutex_unlock(&dongle->mutex);
-}
+	t_sim		*sim;
+	t_request	req;
 
-static void	compile(t_coder *coder)
-{
-	t_dongle	*first;
-	t_dongle	*second;
-
-	order_dongles(coder, &first, &second);
-	if (take_dongle(coder, first))
+	sim = coder->sim;
+	req = make_request(coder);
+	if (take_dongle(coder, first, req))
 		return ;
-	if (take_dongle(coder, second))
+	if (take_dongle(coder, second, req))
 	{
-		release_dongle(first);
+		release_dongle(first, sim->params.dongle_cooldown);
 		return ;
 	}
 	pthread_mutex_lock(&coder->state_mutex);
 	coder->last_compile_start_ms = now_ms();
 	pthread_mutex_unlock(&coder->state_mutex);
 	print_status(coder, "is compiling");
-	sleep_ms(coder->sim->params.time_to_compile, coder->sim);
+	sleep_ms(sim->params.time_to_compile, sim);
 	pthread_mutex_lock(&coder->state_mutex);
 	coder->compile_count++;
 	pthread_mutex_unlock(&coder->state_mutex);
-	release_dongle(first);
-	release_dongle(second);
+	release_dongle(first, sim->params.dongle_cooldown);
+	release_dongle(second, sim->params.dongle_cooldown);
 }
 
 void	*coder_routine(void *arg)
 {
-	t_coder	*coder;
-	t_sim	*sim;
+	t_coder		*coder;
+	t_sim		*sim;
+	t_dongle	*first;
+	t_dongle	*second;
 
 	coder = (t_coder *)arg;
 	sim = coder->sim;
+	order_dongles(coder, &first, &second);
+	if (first == second)
+		lonely_coder(coder, first);
 	while (!sim_is_stopped(sim))
 	{
-		compile(coder);
+		compile(coder, first, second);
 		print_status(coder, "is debugging");
 		sleep_ms(sim->params.time_to_debug, sim);
 		print_status(coder, "is refactoring");
