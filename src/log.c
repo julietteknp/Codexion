@@ -1,6 +1,13 @@
 #include "codexion.h"
 #include <stdio.h>
 
+void	set_stop(t_sim *sim)
+{
+	pthread_mutex_lock(&sim->stop_mutex);
+	sim->stop = 1;
+	pthread_mutex_unlock(&sim->stop_mutex);
+}
+
 int	sim_is_stopped(t_sim *sim)
 {
 	int	stopped;

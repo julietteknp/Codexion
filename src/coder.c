@@ -1,13 +1,33 @@
 #include "codexion.h"
 
-static void	take_dongle(t_coder *coder, t_dongle *dongle)
+static void	order_dongles(t_coder *coder, t_dongle **first, t_dongle **second)
 {
+	*first = coder->left_dongle;
+	*second = coder->right_dongle;
+	if (*second < *first)
+	{
+		*first = coder->right_dongle;
+		*second = coder->left_dongle;
+	}
+}
+
+static int	take_dongle(t_coder *coder, t_dongle *dongle)
+{
+	t_sim	*sim;
+
+	sim = coder->sim;
 	pthread_mutex_lock(&dongle->mutex);
-	while (dongle->is_taken)
+	while (dongle->is_taken && !sim_is_stopped(sim))
 		pthread_cond_wait(&dongle->cond, &dongle->mutex);
+	if (sim_is_stopped(sim))
+	{
+		pthread_mutex_unlock(&dongle->mutex);
+		return (1);
+	}
 	dongle->is_taken = 1;
 	pthread_mutex_unlock(&dongle->mutex);
 	print_status(coder, "has taken a dongle");
+	return (0);
 }
 
 static void	release_dongle(t_dongle *dongle)
@@ -23,20 +43,19 @@ static void	compile(t_coder *coder)
 	t_dongle	*first;
 	t_dongle	*second;
 
-	first = coder->left_dongle;
-	second = coder->right_dongle;
-	if (second < first)
+	order_dongles(coder, &first, &second);
+	if (take_dongle(coder, first))
+		return ;
+	if (take_dongle(coder, second))
 	{
-		first = coder->right_dongle;
-		second = coder->left_dongle;
+		release_dongle(first);
+		return ;
 	}
-	take_dongle(coder, first);
-	take_dongle(coder, second);
 	pthread_mutex_lock(&coder->state_mutex);
 	coder->last_compile_start_ms = now_ms();
 	pthread_mutex_unlock(&coder->state_mutex);
 	print_status(coder, "is compiling");
-	sleep_ms(coder->sim->params.time_to_compile);
+	sleep_ms(coder->sim->params.time_to_compile, coder->sim);
 	pthread_mutex_lock(&coder->state_mutex);
 	coder->compile_count++;
 	pthread_mutex_unlock(&coder->state_mutex);
@@ -47,18 +66,17 @@ static void	compile(t_coder *coder)
 void	*coder_routine(void *arg)
 {
 	t_coder	*coder;
-	int		done;
+	t_sim	*sim;
 
 	coder = (t_coder *)arg;
-	done = 0;
-	while (done < coder->sim->params.nb_compiles_required)
+	sim = coder->sim;
+	while (!sim_is_stopped(sim))
 	{
 		compile(coder);
 		print_status(coder, "is debugging");
-		sleep_ms(coder->sim->params.time_to_debug);
+		sleep_ms(sim->params.time_to_debug, sim);
 		print_status(coder, "is refactoring");
-		sleep_ms(coder->sim->params.time_to_refactor);
-		done++;
+		sleep_ms(sim->params.time_to_refactor, sim);
 	}
 	return (NULL);
 }

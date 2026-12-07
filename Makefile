@@ -10,7 +10,8 @@ SRCS		= src/main.c \
 			  src/init.c \
 			  src/cleanup.c \
 			  src/log.c \
-			  src/coder.c
+			  src/coder.c \
+			  src/monitor.c
 
 OBJS		= $(SRCS:.c=.o)
 

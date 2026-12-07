@@ -67,12 +67,15 @@ typedef struct s_sim
 
 int		parse_args(int argc, char **argv, t_params *p);
 long	now_ms(void);
-void	sleep_ms(long duration_ms);
+void	sleep_ms(long duration_ms, t_sim *sim);
 int		print_error(char *message);
 int		init_sim(t_sim *sim);
 void	cleanup_sim(t_sim *sim);
 int		sim_is_stopped(t_sim *sim);
 void	print_status(t_coder *coder, char *message);
 void	*coder_routine(void *arg);
+void	sleep_ms(long duration_ms, t_sim *sim);
+void	set_stop(t_sim *sim);
+void	*monitor_routine(void *arg);
 
 #endif

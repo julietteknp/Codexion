@@ -18,12 +18,14 @@ int	main(int argc, char **argv)
 			&sim.coders[i]);
 		i++;
 	}
+	pthread_create(&sim.monitor_thread, NULL, monitor_routine, &sim);
 	i = 0;
 	while (i < sim.params.nb_coders)
 	{
 		pthread_join(sim.coders[i].thread, NULL);
 		i++;
 	}
+	pthread_join(sim.monitor_thread, NULL);
 	cleanup_sim(&sim);
 	return (0);
 }
