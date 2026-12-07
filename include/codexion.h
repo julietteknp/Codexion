@@ -1,6 +1,8 @@
 #ifndef CODEXION_H
 # define CODEXION_H
 
+# include <pthread.h>
+
 # define FIFO 0
 # define EDF 1
 
@@ -16,6 +18,61 @@ typedef struct s_params
 	int	scheduler;
 }	t_params;
 
-int	parse_args(int argc, char **argv, t_params *p);
+typedef struct s_request
+{
+	int		coder_id;
+	long	priority;
+}	t_request;
+
+typedef struct s_heap
+{
+	t_request	items[2];
+	int			size;
+}	t_heap;
+
+typedef struct s_dongle
+{
+	pthread_mutex_t	mutex;
+	pthread_cond_t	cond;
+	int				is_taken;
+	long			available_at_ms;
+	t_heap			queue;
+}	t_dongle;
+
+typedef struct s_coder
+{
+	int				id;
+	pthread_t		thread;
+	pthread_mutex_t	state_mutex;
+	long			last_compile_start_ms;
+	int				compile_count;
+	t_dongle		*left_dongle;
+	t_dongle		*right_dongle;
+	struct s_sim	*sim;
+}	t_coder;
+
+typedef struct s_sim
+{
+	t_params		params;
+	long			start_time_ms;
+	int				stop;
+	pthread_mutex_t	stop_mutex;
+	pthread_mutex_t	print_mutex;
+	long			next_ticket;
+	pthread_mutex_t	ticket_mutex;
+	t_dongle		*dongles;
+	t_coder			*coders;
+	pthread_t		monitor_thread;
+}	t_sim;
+
+int		parse_args(int argc, char **argv, t_params *p);
+long	now_ms(void);
+void	sleep_ms(long duration_ms);
+int		print_error(char *message);
+int		init_sim(t_sim *sim);
+void	cleanup_sim(t_sim *sim);
+int		sim_is_stopped(t_sim *sim);
+void	print_status(t_coder *coder, char *message);
+void	*coder_routine(void *arg);
 
 #endif

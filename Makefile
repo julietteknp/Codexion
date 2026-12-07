@@ -5,7 +5,12 @@ CFLAGS		= -Wall -Wextra -Werror -pthread
 INCLUDES	= -I include
 
 SRCS		= src/main.c \
-			  src/parse.c
+			  src/parse.c \
+			  src/time.c \
+			  src/init.c \
+			  src/cleanup.c \
+			  src/log.c \
+			  src/coder.c
 
 OBJS		= $(SRCS:.c=.o)
 
