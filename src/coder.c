@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   coder.c                                            :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: jkonop@learner.42.tech <jkonop@learner.    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/08 14:41:56 by jkonop            #+#    #+#             */
+/*   Updated: 2026/12/08 16:05:36 by jkonop@lear      ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "codexion.h"
 #include <unistd.h>
 
@@ -51,9 +63,11 @@ static void	compile(t_coder *coder, t_dongle *first, t_dongle *second)
 
 	sim = coder->sim;
 	req = make_request(coder);
-	if (take_dongle(coder, first, req))
+	enqueue_request(first, req);
+	enqueue_request(second, req);
+	if (take_dongle(coder, first))
 		return ;
-	if (take_dongle(coder, second, req))
+	if (take_dongle(coder, second))
 	{
 		release_dongle(first, sim->params.dongle_cooldown);
 		return ;
@@ -82,6 +96,8 @@ void	*coder_routine(void *arg)
 	order_dongles(coder, &first, &second);
 	if (first == second)
 		lonely_coder(coder, first);
+	if (coder->id % 2 == 0)
+		sleep_ms(sim->params.time_to_compile / 2, sim);
 	while (!sim_is_stopped(sim))
 	{
 		compile(coder, first, second);

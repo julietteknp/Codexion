@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   dongle.c                                           :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: jkonop@learner.42.tech <jkonop@learner.    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/08 14:41:56 by jkonop            #+#    #+#             */
+/*   Updated: 2026/12/08 16:05:49 by jkonop@lear      ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "codexion.h"
 #include <sys/time.h>
 
@@ -19,10 +31,16 @@ static void	wait_turn(t_dongle *dongle)
 	pthread_cond_timedwait(&dongle->cond, &dongle->mutex, &deadline);
 }
 
-int	take_dongle(t_coder *coder, t_dongle *dongle, t_request req)
+void	enqueue_request(t_dongle *dongle, t_request req)
 {
 	pthread_mutex_lock(&dongle->mutex);
 	heap_push(&dongle->queue, req);
+	pthread_mutex_unlock(&dongle->mutex);
+}
+
+int	take_dongle(t_coder *coder, t_dongle *dongle)
+{
+	pthread_mutex_lock(&dongle->mutex);
 	while (!can_take(dongle, coder->id))
 	{
 		if (sim_is_stopped(coder->sim))
